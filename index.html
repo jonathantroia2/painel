@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Painel de Controle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: coluna única no celular; em telas largas, temperatura à esquerda e controles à direita.
+   Barra "PARAR TUDO" fixa no rodapé. */
+:root {
+  --bg: #edf1ef; --surface: #ffffff; --ink: #13211e; --muted: #5a6a66; --line: #d3ddd9;
+  --accent: #0d6b60; --accent-ink: #ffffff; --soft: #e3ece9;
+  --pending: #a86400; --ok: #1b7a3d; --danger: #c42b2b; --danger-ink: #ffffff; --heat: #c2501c;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1412; --surface: #151f1c; --ink: #e3ebe8; --muted: #93a39e; --line: #2a3733;
+    --accent: #3fb8a6; --accent-ink: #062320; --soft: #1c2925;
+    --pending: #f0a63a; --ok: #4cc274; --danger: #ff6b6b; --danger-ink: #2a0707; --heat: #ff8a50;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1412; --surface: #151f1c; --ink: #e3ebe8; --muted: #93a39e; --line: #2a3733;
+  --accent: #3fb8a6; --accent-ink: #062320; --soft: #1c2925;
+  --pending: #f0a63a; --ok: #4cc274; --danger: #ff6b6b; --danger-ink: #2a0707; --heat: #ff8a50;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+.top-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-block: 14px; }
+.eyebrow { display: block; font-family: var(--font-data); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 20px; font-weight: 700; }
+.conn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.pill[data-s="connecting"] i { background: var(--pending); animation: pulse 1s infinite; }
+.pill[data-s="live"] i { background: var(--ok); }
+.pill[data-s="stale"] { color: var(--danger); border-color: var(--danger); }
+.pill[data-s="stale"] i { background: var(--danger); animation: pulse 1s infinite; }
+.pill[data-s="demo"] i { background: var(--accent); }
+@keyframes pulse { 50% { opacity: .3; } }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; min-height: 42px; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; }
+.btn.small { min-height: 34px; padding: 4px 11px; font-size: 13px; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
+
+main.wrap { display: flex; flex-direction: column; gap: 16px; padding-block: 16px 24px; }
+.alerts { display: flex; flex-direction: column; gap: 8px; }
+.alert { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--danger); border-radius: 10px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.alert.info { border-left-color: var(--pending); }
+.alert p { margin: 0; min-width: 0; }
+.alert .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 20px; line-height: 1; padding: 0 4px; }
+
+.grid { display: grid; gap: 16px; }
+@media (min-width: 900px) { .grid { grid-template-columns: 1.2fr 1fr; align-items: start; } }
+.col { display: grid; gap: 16px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+h2 { font-size: 15px; font-weight: 600; }
+.meta { font-family: var(--font-data); font-size: 12px; color: var(--muted); }
+.readout { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-data); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.readout .num { font-size: clamp(50px, 13vw, 70px); font-weight: 500; letter-spacing: -.03em; line-height: 1.05; }
+.readout .unit { font-size: 20px; color: var(--muted); }
+.readout.sm .num { font-size: 40px; }
+.readout.sm .unit { font-size: 16px; }
+.err .num { color: var(--danger); }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+@media (max-width: 480px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stats div { border-top: 1px solid var(--line); padding-top: 6px; min-width: 0; }
+.stats dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--font-data); font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; font-size: 13px; cursor: pointer; min-height: 32px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg.big { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.seg.big button { min-height: 44px; font-weight: 600; font-size: 14px; }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+
+.chart-box { position: relative; height: 210px; max-width: 100%; margin-top: 10px; }
+.chart-box canvas { display: block; width: 100%; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.row + .row { margin-top: 10px; }
+
+.state { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.state[data-s="ok"] { color: var(--ok); border-color: currentColor; }
+.state[data-s="on"] { color: var(--heat); border-color: currentColor; }
+.state[data-s="pending"] { color: var(--pending); border-color: currentColor; }
+.state[data-s="fail"] { color: var(--danger); border-color: currentColor; }
+
+.stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stepper button { width: 46px; border: 0; background: var(--soft); font-size: 20px; cursor: pointer; }
+.stepper output { min-width: 96px; display: grid; place-items: center; font-family: var(--font-data); font-size: 20px; font-variant-numeric: tabular-nums; padding: 6px 10px; }
+.stepper button:disabled { opacity: .45; cursor: not-allowed; }
+.confirm { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.confirm p { margin: 0; }
+
+input[type="range"] { width: 100%; height: 40px; margin: 4px 0; accent-color: var(--accent); cursor: pointer; }
+input[type="range"]:disabled { opacity: .5; cursor: not-allowed; }
+.presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 6px; }
+.presets button { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 7px 0; font-family: var(--font-data); font-size: 13px; cursor: pointer; min-height: 38px; }
+.presets button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.presets button:disabled { opacity: .45; cursor: not-allowed; }
+
+.timer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+.timer input { width: 64px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--font-data); }
+.timer .count { font-family: var(--font-data); color: var(--ink); }
+
+details.card > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::after { content: "+"; font-family: var(--font-data); color: var(--muted); font-size: 18px; }
+details[open].card > summary::after { content: "–"; }
+.log { margin-top: 12px; height: 230px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-data); font-size: 12px; line-height: 1.55; }
+.log div { white-space: pre-wrap; word-break: break-word; }
+.log .t { color: var(--muted); margin-right: 8px; }
+.log .tx { color: var(--accent); }
+.log .err { color: var(--danger); }
+.log .info { color: var(--pending); }
+.log .st { color: var(--muted); }
+.cmd { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.cmd input { flex: 1; min-width: 140px; font-family: var(--font-data); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); text-transform: uppercase; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+.settings { display: grid; gap: 18px; margin-top: 14px; }
+@media (min-width: 760px) { .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; margin: 0; min-width: 0; display: grid; gap: 10px; }
+legend { font-weight: 600; padding: 0 6px; }
+.field { display: grid; gap: 4px; font-size: 13px; }
+.field > span { color: var(--muted); }
+.field input[type="text"], .field input[type="number"], .field select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; min-width: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.help { display: grid; gap: 16px; margin-top: 12px; }
+@media (min-width: 720px) { .help { grid-template-columns: 1fr 1fr; } }
+.help ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+code { font-family: var(--font-data); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.cmds { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmds td { padding: 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.cmds td:first-child { font-family: var(--font-data); white-space: nowrap; padding-right: 12px; }
+
+.stopbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.stopbar .wrap { display: flex; gap: 12px; align-items: center; }
+.btn.stop { flex: 1; background: var(--danger); border-color: var(--danger); color: var(--danger-ink); font-size: 17px; letter-spacing: .06em; min-height: 54px; border-radius: 12px; }
+.stopbar .hint { font-size: 12px; color: var(--muted); max-width: 240px; }
+@media (max-width: 560px) { .stopbar .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div>
+      <span class="eyebrow">Arduino · Bluetooth · USB</span>
+      <h1>Painel de Controle</h1>
+    </div>
+    <div class="conn">
+      <span id="connPill" class="pill" data-s="off" role="status" aria-live="polite"><i></i><span id="connText">Desconectado</span></span>
+      <button id="btnDemo" class="btn ghost" type="button">Simular</button>
+      <button id="btnReconnect" class="btn" type="button" hidden>Reconectar</button>
+      <button id="btnConnect" class="btn primary" type="button">Conectar</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="alerts" id="alerts" aria-live="assertive"></div>
+  <div id="unsupported" class="alert info" hidden>
+    <p><strong>Este navegador não consegue falar com o Arduino.</strong> Use o Google Chrome atualizado no Android ou o Chrome/Edge no computador. No iPhone não funciona com o HC-05. O botão <strong>Simular</strong> mostra a tela funcionando.</p>
+  </div>
+
+  <section class="grid">
+    <div class="col">
+      <section class="card" id="tempCard">
+        <div class="card-head">
+          <h2>Temperatura</h2>
+          <span class="meta" id="tempAge">sem leitura</span>
+        </div>
+        <div class="readout"><span class="num" id="tempValue">--.--</span><span class="unit" id="tempUnit">°C</span></div>
+        <dl class="stats">
+          <div><dt>Alvo</dt><dd id="stAlvo">–</dd></div>
+          <div><dt>Mínima</dt><dd id="stMin">–</dd></div>
+          <div><dt>Máxima</dt><dd id="stMax">–</dd></div>
+          <div><dt>Conectado há</dt><dd id="stRun">–</dd></div>
+        </dl>
+        <div class="row">
+          <div class="seg" role="group" aria-label="Janela do gráfico" id="winSeg">
+            <button type="button" data-w="5">5 min</button><button type="button" data-w="15">15 min</button><button type="button" data-w="30">30 min</button><button type="button" data-w="60">60 min</button>
+          </div>
+          <button id="btnCsv" class="btn ghost small" type="button" disabled>Baixar planilha (CSV)</button>
+        </div>
+        <div class="chart-box"><canvas id="chart" role="img" aria-label="Gráfico da temperatura"></canvas></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>Temperatura</span>
+          <span><i style="background:var(--pending)"></i>Alvo</span>
+          <span><i style="background:var(--heat)"></i>Aquecimento ligado</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" id="heatCard">
+        <div class="card-head">
+          <h2 data-name="nomeAquec">Aquecimento</h2>
+          <span class="state" id="heatState" data-s="idle">desconectado</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="seg big" role="group" aria-label="Modo do aquecimento" id="modeSeg">
+            <button type="button" data-m="auto" disabled>Automático</button><button type="button" data-m="desl" disabled>Desligado</button>
+          </div>
+        </div>
+        <div id="heatConfirm" class="confirm" hidden>
+          <p id="heatConfirmText">Ligar o aquecimento automático?</p>
+          <div style="display:flex;gap:8px">
+            <button class="btn small" type="button" id="heatNo">Cancelar</button>
+            <button class="btn primary small" type="button" id="heatYes">Ligar</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="meta">Temperatura alvo</div>
+            <div class="stepper">
+              <button type="button" id="alvoMinus" aria-label="Diminuir alvo" disabled>−</button>
+              <output id="alvoOut">37,0 °C</output>
+              <button type="button" id="alvoPlus" aria-label="Aumentar alvo" disabled>+</button>
+            </div>
+          </div>
+          <button class="btn primary" type="button" id="alvoSend" disabled>Enviar alvo</button>
+        </div>
+        <div class="row">
+          <span class="meta" id="alvoDev">No Arduino: –</span>
+          <span class="meta" id="duty">Ligado –% do tempo (10 min)</span>
+        </div>
+        <div class="timer" data-timer="aquec">
+          <span>Desligar em</span><input type="number" min="1" max="999" value="60" aria-label="Minutos para desligar o aquecimento" id="tm-aquec"><span>min</span>
+          <button class="btn small" type="button" data-act="start" disabled>Iniciar</button>
+          <button class="btn small ghost" type="button" data-act="cancel" hidden>Cancelar</button>
+          <span class="count" hidden></span>
+        </div>
+      </section>
+
+      <section class="card act" data-kind="motor">
+        <div class="card-head">
+          <h2 data-name="nomeMotor">Motor</h2>
+          <span class="state" data-s="idle">desconectado</span>
+        </div>
+        <div class="readout sm"><span class="num">0</span><span class="unit">%</span></div>
+        <input type="range" min="0" max="100" step="1" value="0" disabled aria-label="Velocidade do motor em %">
+        <div class="presets" role="group" aria-label="Atalhos do motor"></div>
+        <div class="timer" data-timer="motor">
+          <span>Desligar em</span><input type="number" min="1" max="999" value="10" aria-label="Minutos para desligar o motor" id="tm-motor"><span>min</span>
+          <button class="btn small" type="button" data-act="start" disabled>Iniciar</button>
+          <button class="btn small ghost" type="button" data-act="cancel" hidden>Cancelar</button>
+          <span class="count" hidden></span>
+        </div>
+      </section>
+
+      <section class="card act" data-kind="bomba">
+        <div class="card-head">
+          <h2 data-name="nomeBomba">Bomba de ar</h2>
+          <span class="state" data-s="idle">desconectado</span>
+        </div>
+        <div class="readout sm"><span class="num">0</span><span class="unit">%</span></div>
+        <input type="range" min="0" max="100" step="1" value="0" disabled aria-label="Potência da bomba em %">
+        <div class="presets" role="group" aria-label="Atalhos da bomba"></div>
+        <div class="timer" data-timer="bomba">
+          <span>Desligar em</span><input type="number" min="1" max="999" value="10" aria-label="Minutos para desligar a bomba" id="tm-bomba"><span>min</span>
+          <button class="btn small" type="button" data-act="start" disabled>Iniciar</button>
+          <button class="btn small ghost" type="button" data-act="cancel" hidden>Cancelar</button>
+          <span class="count" hidden></span>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <details class="card" id="termCard">
+    <summary>Terminal <span class="meta" id="logCount">0 linhas</span></summary>
+    <div class="log" id="log" role="log"></div>
+    <form class="cmd" id="cmdForm" autocomplete="off">
+      <input id="cmdInput" type="text" maxlength="30" placeholder="Ex.: STATUS" aria-label="Comando manual" disabled>
+      <button class="btn" id="cmdSend" type="submit" disabled>Enviar</button>
+      <button class="btn ghost" type="button" data-quick="STATUS" disabled>STATUS</button>
+      <button class="btn ghost" type="button" data-quick="AJUDA" disabled>AJUDA</button>
+    </form>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="showStatus"> Mostrar as linhas de estado (a cada 2 s)</label>
+  </details>
+
+  <details class="card" id="cfgCard">
+    <summary>Configurações</summary>
+    <div class="settings">
+      <fieldset>
+        <legend>Nomes na tela</legend>
+        <label class="field"><span>Aquecimento</span><input type="text" id="cfg-nomeAquec" maxlength="24"></label>
+        <label class="field"><span>Motor</span><input type="text" id="cfg-nomeMotor" maxlength="24"></label>
+        <label class="field"><span>Bomba</span><input type="text" id="cfg-nomeBomba" maxlength="24"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Controles</legend>
+        <label class="field"><span>Atalhos de % (separados por vírgula)</span><input type="text" id="cfg-atalhos" maxlength="40"></label>
+        <label class="field"><span>Passo do alvo</span>
+          <select id="cfg-passoAlvo"><option value="0.1">0,1 °C</option><option value="0.5">0,5 °C</option><option value="1">1 °C</option></select></label>
+        <label class="check"><input type="checkbox" id="cfg-confirmarAquec"> Pedir confirmação para ligar o aquecimento</label>
+        <label class="check"><input type="checkbox" id="cfg-enviarAoArrastar"> Enviar enquanto arrasta (senão, só ao soltar)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Alarme de temperatura</legend>
+        <label class="check"><input type="checkbox" id="cfg-alarmeOn"> Avisar quando sair da faixa</label>
+        <div class="two">
+          <label class="field"><span>Mínima (°C)</span><input type="number" step="0.1" id="cfg-alarmeMin"></label>
+          <label class="field"><span>Máxima (°C)</span><input type="number" step="0.1" id="cfg-alarmeMax"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="cfg-alarmeSom"> Tocar som</label>
+        <label class="check"><input type="checkbox" id="cfg-alarmeVibrar"> Vibrar o celular</label>
+      </fieldset>
+      <fieldset>
+        <legend>Exibição</legend>
+        <div class="two">
+          <label class="field"><span>Unidade</span><select id="cfg-unidade"><option value="C">°C</option><option value="F">°F</option></select></label>
+          <label class="field"><span>Casas decimais</span><select id="cfg-decimais"><option value="1">1</option><option value="2">2</option></select></label>
+        </div>
+        <label class="field"><span>Tema</span><select id="cfg-tema"><option value="sistema">Igual ao sistema</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
+        <label class="check"><input type="checkbox" id="cfg-telaLigada"> Manter a tela ligada enquanto conectado</label>
+        <button class="btn small ghost" type="button" id="cfgReset" style="justify-self:start">Restaurar padrões</button>
+      </fieldset>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Ajuda</summary>
+    <div class="help">
+      <div>
+        <h3 style="font-size:14px;margin-bottom:8px">Como conectar</h3>
+        <ol>
+          <li><strong>Celular Android:</strong> em Configurações → Bluetooth, pareie o <code>HC-05</code> (senha <code>1234</code> ou <code>0000</code>). Só precisa fazer uma vez.</li>
+          <li>Abra esta página no <strong>Google Chrome</strong> e toque em <strong>Conectar</strong>. Escolha o <code>HC-05</code>.</li>
+          <li><strong>Computador:</strong> pareie o HC-05 no Windows e escolha a porta de <strong>saída</strong> (a COM com o endereço do HC-05), ou use o cabo USB.</li>
+          <li>O HC-05 aceita <strong>uma conexão por vez</strong>: desconecte outros apps antes.</li>
+          <li>Os temporizadores funcionam com a página aberta e conectada.</li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="font-size:14px;margin-bottom:8px">Comandos aceitos pelo Arduino</h3>
+        <table class="cmds">
+          <tr><td>MOTOR 0–100</td><td>Velocidade do motor em %</td></tr>
+          <tr><td>BOMBA 0–100</td><td>Potência da bomba em %</td></tr>
+          <tr><td>ALVO 20–45</td><td>Temperatura alvo em °C</td></tr>
+          <tr><td>AQUECER AUTO</td><td>Controle automático ligado</td></tr>
+          <tr><td>AQUECER DESL</td><td>Aquecimento desligado</td></tr>
+          <tr><td>PARAR</td><td>Desliga tudo</td></tr>
+          <tr><td>STATUS</td><td>Pede o estado na hora</td></tr>
+        </table>
+      </div>
+    </div>
+  </details>
+</main>
+
+<div class="stopbar">
+  <div class="wrap">
+    <button id="btnStop" class="btn stop" type="button" disabled>PARAR TUDO</button>
+    <span class="hint">Desliga motor, bomba e aquecimento e confere a resposta do Arduino.</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= constantes ================= */
+  const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+  const BAUD = 9600;
+  const CONFIRM_MS = 3000;
+  const MAX_TRIES = 3;
+  const STALE_MS = 7000;
+  const HIST_MAX_MS = 60 * 60 * 1000;
+  const ALVO_MIN = 20, ALVO_MAX = 45;
+  const DEF = {
+    nomeAquec: 'Aquecimento', nomeMotor: 'Motor', nomeBomba: 'Bomba de ar',
+    atalhos: '0, 25, 50, 75, 100', passoAlvo: '0.5', confirmarAquec: true, enviarAoArrastar: false,
+    alarmeOn: false, alarmeMin: 20, alarmeMax: 40, alarmeSom: true, alarmeVibrar: true,
+    unidade: 'C', decimais: '2', tema: 'sistema', telaLigada: true, janela: 15,
+  };
+  const STORE_KEY = 'painel-controle-config-v1';
+
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+
+  /* ================= configurações ================= */
+  let CFG = { ...DEF };
+  try { const raw = localStorage.getItem(STORE_KEY); if (raw) CFG = { ...DEF, ...JSON.parse(raw) }; } catch (_) {}
+  function saveCfg() { try { localStorage.setItem(STORE_KEY, JSON.stringify(CFG)); } catch (_) {} }
+
+  /* ================= estado ================= */
+  const S = {
+    mode: 'off', port: null, lastPort: null, reader: null, keepReading: false, readDone: null,
+    connectedAt: 0, lastRx: 0, lastStatus: 0,
+    dev: { temp: null, alvo: null, aquec: false, auto: false, motor: 0, bomba: 0, sensorOk: true },
+    hist: [], samples: [], tMin: null, tMax: null,
+    queue: [], pumping: false, lastSent: { key: null, at: 0 },
+    pend: {}, timers: {}, alarm: null, wake: null, audio: null,
+    alvoEdit: 37.0, alvoTouched: false, dragging: { motor: false, bomba: false },
+    demo: null,
+  };
+  const PEND = {
+    motor: { cmd: (v) => `MOTOR ${v}`, cur: () => S.dev.motor, eq: (a, b) => a === b },
+    bomba: { cmd: (v) => `BOMBA ${v}`, cur: () => S.dev.bomba, eq: (a, b) => a === b },
+    alvo:  { cmd: (v) => `ALVO ${v.toFixed(1)}`, cur: () => S.dev.alvo, eq: (a, b) => a !== null && Math.abs(a - b) < 0.05 },
+    modo:  { cmd: (v) => (v ? 'AQUECER AUTO' : 'AQUECER DESL'), cur: () => S.dev.auto, eq: (a, b) => a === b },
+  };
+  Object.keys(PEND).forEach((k) => (S.pend[k] = { target: null, tries: 0, timer: null, failed: null }));
+  const isOn = () => S.mode === 'live' || S.mode === 'demo';
+
+  /* ================= formatação ================= */
+  const dec = () => +CFG.decimais;
+  const toUnit = (c) => (CFG.unidade === 'F' ? c * 9 / 5 + 32 : c);
+  const unitLbl = () => (CFG.unidade === 'F' ? '°F' : '°C');
+  const fmtNum = (v, d) => v.toFixed(d).replace('.', ',');
+  const fmtTemp = (c, d = dec()) => (c === null || c === undefined || isNaN(c) ? '–' : `${fmtNum(toUnit(c), d)} ${unitLbl()}`);
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0');
+  }
+  const name = (k) => CFG[k] || DEF[k];
+
+  /* ================= alertas ================= */
+  const shownAlerts = new Map();
+  function alertMsg(text, kind = 'danger', key = text) {
+    if (shownAlerts.has(key)) { shownAlerts.get(key).querySelector('p').textContent = text; return; }
+    const box = document.createElement('div');
+    box.className = 'alert' + (kind === 'info' ? ' info' : '');
+    const p = document.createElement('p'); p.textContent = text;
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.setAttribute('aria-label', 'Fechar aviso'); x.textContent = '×';
+    x.addEventListener('click', () => { box.remove(); shownAlerts.delete(key); });
+    box.append(p, x);
+    $('alerts').prepend(box);
+    shownAlerts.set(key, box);
+    while ($('alerts').childElementCount > 4) { const last = $('alerts').lastElementChild; [...shownAlerts].forEach(([k, v]) => v === last && shownAlerts.delete(k)); last.remove(); }
+  }
+  function clearAlert(key) { const b = shownAlerts.get(key); if (b) { b.remove(); shownAlerts.delete(key); } }
+
+  /* ================= terminal ================= */
+  let logLines = 0;
+  function log(kind, text) {
+    if (kind === 'st' && !$('showStatus').checked) return;
+    const box = $('log');
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+    const row = document.createElement('div');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = new Date().toLocaleTimeString('pt-BR');
+    const m = document.createElement('span'); m.className = kind;
+    m.textContent = (kind === 'tx' ? '→ ' : kind === 'rx' || kind === 'st' ? '← ' : '• ') + text;
+    row.append(t, m); box.append(row);
+    while (box.childElementCount > 400) box.firstElementChild.remove();
+    logLines++; $('logCount').textContent = logLines + (logLines === 1 ? ' linha' : ' linhas');
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  /* ================= interface: conexão ================= */
+  function setConn(s, text) {
+    $('connPill').dataset.s = s;
+    $('connText').textContent = text;
+    $('btnConnect').textContent = isOn() ? (S.mode === 'demo' ? 'Sair da simulação' : 'Desconectar') : 'Conectar';
+    $('btnConnect').disabled = s === 'connecting' || (!('serial' in navigator) && S.mode !== 'demo');
+    $('btnDemo').hidden = isOn() || s === 'connecting';
+    $('btnReconnect').hidden = isOn() || s === 'connecting' || !S.lastPort;
+  }
+  function enableControls(on) {
+    document.querySelectorAll('.act input[type="range"], .presets button, #modeSeg button, #alvoMinus, #alvoPlus, #alvoSend, #btnStop, #cmdInput, #cmdSend, [data-quick], .timer [data-act="start"]')
+      .forEach((el) => (el.disabled = !on));
+  }
+
+  /* ================= interface: atuadores ================= */
+  const cards = {};
+  document.querySelectorAll('.act').forEach((el) => {
+    cards[el.dataset.kind] = { el, num: el.querySelector('.num'), state: el.querySelector('.state'), range: el.querySelector('input[type="range"]'), presets: el.querySelector('.presets') };
+  });
+
+  function buildPresets() {
+    const vals = [...new Set(String(CFG.atalhos).split(/[,; ]+/).map((v) => parseInt(v, 10)).filter((v) => !isNaN(v) && v >= 0 && v <= 100))].slice(0, 8);
+    const list = vals.length ? vals : [0, 25, 50, 75, 100];
+    Object.entries(cards).forEach(([kind, c]) => {
+      c.presets.textContent = '';
+      list.forEach((v) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.p = v; b.textContent = v + '%'; b.disabled = !isOn();
+        b.addEventListener('click', () => { S.dragging[kind] = false; requestLevel(kind, v); });
+        c.presets.append(b);
+      });
+    });
+    Object.keys(cards).forEach(renderAct);
+  }
+
+  function stateBadge(el, s, txt) { el.dataset.s = s; el.textContent = txt; }
+
+  function renderAct(kind) {
+    const c = cards[kind], p = S.pend[kind];
+    const dev = S.dev[kind];
+    const shown = S.dragging[kind] ? +c.range.value : (p.target ?? dev);
+    c.num.textContent = shown;
+    if (!S.dragging[kind]) c.range.value = shown;
+    c.presets.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === shown)));
+    if (!isOn()) stateBadge(c.state, 'idle', 'desconectado');
+    else if (p.failed) stateBadge(c.state, 'fail', 'sem resposta');
+    else if (p.target !== null) stateBadge(c.state, 'pending', 'enviando…');
+    else stateBadge(c.state, 'ok', dev > 0 ? `ligado · ${dev}%` : 'desligado');
+  }
+
+  function renderHeat() {
+    const pm = S.pend.modo, pa = S.pend.alvo;
+    const autoShown = pm.target ?? S.dev.auto;
+    $('modeSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.m === 'auto') === autoShown)));
+    if (!S.alvoTouched && S.dev.alvo !== null && pa.target === null) S.alvoEdit = S.dev.alvo;
+    $('alvoOut').textContent = fmtTemp(S.alvoEdit, 1);
+    $('alvoDev').textContent = 'No Arduino: ' + (pa.target !== null ? 'enviando ' + fmtTemp(pa.target, 1) : fmtTemp(S.dev.alvo, 1));
+    $('stAlvo').textContent = fmtTemp(S.dev.alvo, 1);
+    const st = $('heatState');
+    if (!isOn()) stateBadge(st, 'idle', 'desconectado');
+    else if (pm.failed || pa.failed) stateBadge(st, 'fail', pm.failed || pa.failed);
+    else if (pm.target !== null || pa.target !== null) stateBadge(st, 'pending', 'enviando…');
+    else if (S.dev.aquec) stateBadge(st, 'on', 'aquecendo');
+    else stateBadge(st, 'ok', S.dev.auto ? 'automático · aguardando' : 'desligado');
+    // fração de tempo ligado nos últimos 10 min
+    const t0 = Date.now() - 10 * 60000;
+    const pts = S.hist.filter((p) => p.t >= t0);
+    $('duty').textContent = pts.length ? `Ligado ${Math.round(100 * pts.filter((p) => p.h).length / pts.length)}% do tempo (10 min)` : 'Ligado –% do tempo (10 min)';
+  }
+
+  function renderTemp() {
+    const t = S.dev.temp;
+    const bad = isOn() && (!S.dev.sensorOk || t === null) && S.lastStatus > 0;
+    $('tempCard').classList.toggle('err', bad);
+    $('tempValue').textContent = bad ? 'erro' : t === null ? '--.--' : fmtNum(toUnit(t), dec());
+    $('tempUnit').textContent = unitLbl();
+    $('stMin').textContent = fmtTemp(S.tMin);
+    $('stMax').textContent = fmtTemp(S.tMax);
+    $('btnCsv').disabled = S.samples.length === 0;
+  }
+
+  function renderAll() { Object.keys(cards).forEach(renderAct); renderHeat(); renderTemp(); drawChart(); }
+
+  /* ================= gráfico ================= */
+  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const n = x / p; return Math.max(0.1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p); }
+  function drawChart() {
+    const c = $('chart'), box = c.parentElement;
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const css = getComputedStyle(document.documentElement); const col = (n) => css.getPropertyValue(n).trim();
+    const span = CFG.janela * 60000, now = Date.now(), t0 = now - span;
+    const pad = { l: 46, r: 10, t: 8, b: 30 };
+    const pts = S.hist.filter((p) => p.t >= t0 && p.v !== null);
+    let lo = Infinity, hi = -Infinity;
+    pts.forEach((p) => { lo = Math.min(lo, toUnit(p.v)); hi = Math.max(hi, toUnit(p.v)); if (p.a !== null) { lo = Math.min(lo, toUnit(p.a)); hi = Math.max(hi, toUnit(p.a)); } });
+    if (!pts.length) { lo = toUnit(20); hi = toUnit(40); }
+    if (hi - lo < 1) { const m = (hi + lo) / 2; lo = m - 0.5; hi = m + 0.5; }
+    const step = niceStep((hi - lo) / 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const X = (t) => pad.l + ((t - t0) / span) * (w - pad.l - pad.r);
+    const Y = (v) => pad.t + ((hi - v) / (hi - lo)) * (h - pad.t - pad.b);
+    g.font = `11px ${col('--font-data')}`; g.fillStyle = col('--muted'); g.strokeStyle = col('--line'); g.lineWidth = 1;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let v = lo; v <= hi + step / 1000; v += step) { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke(); g.fillText(fmtNum(v, step < 1 ? 1 : 0), pad.l - 6, y); }
+    g.textBaseline = 'top';
+    [[1, `−${CFG.janela} min`, 'left'], [0.5, `−${CFG.janela / 2} min`, 'center'], [0, 'agora', 'right']].forEach(([f, txt, al]) => {
+      g.textAlign = al; g.fillText(txt, al === 'left' ? pad.l : al === 'right' ? w - pad.r : X(now - f * span), h - pad.b + 14);
+    });
+    // faixas de aquecimento ligado (tira na base)
+    const heat = col('--heat');
+    g.fillStyle = heat;
+    for (let i = 0; i < pts.length; i++) {
+      if (!pts[i].h) continue;
+      const x1 = X(pts[i].t), x2 = i + 1 < pts.length ? X(pts[i + 1].t) : X(now);
+      g.fillRect(x1, h - pad.b + 2, Math.max(1, x2 - x1), 5);
+    }
+    if (!pts.length) { g.fillStyle = col('--muted'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(isOn() ? 'Aguardando leituras…' : 'Conecte para ver a temperatura', (pad.l + w - pad.r) / 2, (pad.t + h - pad.b) / 2); return; }
+    // alvo
+    g.save(); g.setLineDash([5, 4]); g.strokeStyle = col('--pending'); g.lineWidth = 1.5; g.beginPath();
+    let started = false;
+    pts.forEach((p) => { if (p.a === null) return; const x = X(p.t), y = Y(toUnit(p.a)); started ? g.lineTo(x, y) : g.moveTo(x, y); started = true; });
+    if (started) g.lineTo(X(now), Y(toUnit(pts[pts.length - 1].a ?? pts[0].a))); g.stroke(); g.restore();
+    // temperatura
+    const acc = col('--accent');
+    const path = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(toUnit(p.v))) : g.moveTo(X(p.t), Y(toUnit(p.v))))); };
+    const last = pts[pts.length - 1];
+    path(); g.lineTo(X(last.t), h - pad.b); g.lineTo(X(pts[0].t), h - pad.b); g.closePath();
+    g.save(); g.globalAlpha = 0.1; g.fillStyle = acc; g.fill(); g.restore();
+    path(); g.strokeStyle = acc; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+    g.beginPath(); g.arc(X(last.t), Y(toUnit(last.v)), 4, 0, Math.PI * 2); g.fillStyle = acc; g.fill();
+  }
+  new ResizeObserver(drawChart).observe($('chart').parentElement);
+
+  /* ================= linhas do Arduino ================= */
+  const RE_STATUS = /^TEMP=(ERRO|-?\d+(?:\.\d+)?) ALVO=(\d+(?:\.\d+)?) AQUEC=(LIG|DESL) MODO=(AUTO|DESL) MOTOR=(\d{1,3}) BOMBA=(\d{1,3})$/;
+  function handleLine(l) {
+    S.lastRx = Date.now();
+    let m;
+    if ((m = l.match(RE_STATUS))) { log('st', l); return onStatus(m); }
+    log('rx', l);
+    if ((m = l.match(/^OK MOTOR=(\d+)/))) { S.dev.motor = +m[1]; return settle(); }
+    if ((m = l.match(/^OK BOMBA=(\d+)/))) { S.dev.bomba = +m[1]; return settle(); }
+    if ((m = l.match(/^OK ALVO=(\d+(?:\.\d+)?)/))) { S.dev.alvo = +m[1]; return settle(); }
+    if ((m = l.match(/^OK MODO=(AUTO|DESL)/))) { S.dev.auto = m[1] === 'AUTO'; if (!S.dev.auto) S.dev.aquec = false; return settle(); }
+    if (/^OK PARADO/.test(l)) { Object.assign(S.dev, { motor: 0, bomba: 0, auto: false, aquec: false }); return settle(); }
+    if (/^OK sensor/i.test(l)) { S.dev.sensorOk = true; clearAlert('sensor'); return; }
+    if (/^---.*pronto/i.test(l)) return onBoot();
+    if (/^ERRO/.test(l)) return onError(l.replace(/^ERRO\s*/, ''));
+    if (/^ALERTA/.test(l)) {
+      const txt = l.replace(/^ALERTA\s*/, '');
+      if (/sensor/i.test(txt)) { S.dev.sensorOk = false; alertMsg('Sensor de temperatura: ' + txt.replace(/^sensor de temperatura\s*/i, ''), 'danger', 'sensor'); }
+      else alertMsg(txt.charAt(0).toUpperCase() + txt.slice(1), 'danger', 'alerta-' + txt);
+      if (/DESLIGADO/i.test(txt)) { S.dev.auto = false; S.dev.aquec = false; }
+      renderAll();
+    }
+  }
+
+  function onStatus(m) {
+    const now = Date.now();
+    const temp = m[1] === 'ERRO' ? null : parseFloat(m[1]);
+    Object.assign(S.dev, { temp, alvo: parseFloat(m[2]), aquec: m[3] === 'LIG', auto: m[4] === 'AUTO', motor: +m[5], bomba: +m[6], sensorOk: temp !== null });
+    S.lastStatus = now;
+    if (temp !== null) {
+      clearAlert('sensor');
+      S.tMin = S.tMin === null ? temp : Math.min(S.tMin, temp);
+      S.tMax = S.tMax === null ? temp : Math.max(S.tMax, temp);
+      checkAlarm(temp);
+    }
+    S.hist.push({ t: now, v: temp, a: S.dev.alvo, h: S.dev.aquec });
+    while (S.hist.length && S.hist[0].t < now - HIST_MAX_MS) S.hist.shift();
+    S.samples.push({ t: now, ...S.dev });
+    if (S.samples.length > 100000) S.samples.shift();
+    settle();
+  }
+
+  // confere se os pedidos pendentes já aparecem no Arduino
+  function settle() {
+    Object.keys(PEND).forEach((k) => {
+      const p = S.pend[k];
+      if (p.target !== null && PEND[k].eq(PEND[k].cur(), p.target)) { p.target = null; p.failed = null; clearTimeout(p.timer); }
+    });
+    renderAll();
+  }
+
+  function onError(txt) {
+    const key = S.lastSent.key;
+    if (key && Date.now() - S.lastSent.at < 2500 && S.pend[key].target !== null) {
+      const p = S.pend[key]; clearTimeout(p.timer); p.target = null; p.failed = 'recusado';
+    }
+    let msg = txt;
+    if (/sensor/i.test(txt)) msg = 'O Arduino não ligou o aquecimento porque não está lendo o sensor de temperatura.';
+    else if (/alta demais/i.test(txt)) msg = 'O Arduino não ligou o aquecimento: a temperatura está alta demais.';
+    else if (/alvo/i.test(txt)) msg = `O alvo precisa ficar entre ${ALVO_MIN} e ${ALVO_MAX} °C.`;
+    alertMsg('Comando recusado: ' + msg, 'info', 'erro');
+    renderAll();
+  }
+
+  function onBoot() {
+    const late = Date.now() - S.connectedAt > 6000;
+    const wasOn = S.dev.motor > 0 || S.dev.bomba > 0 || S.dev.auto;
+    Object.assign(S.dev, { motor: 0, bomba: 0, auto: false, aquec: false });
+    if (late) {
+      log('info', 'O Arduino reiniciou.');
+      if (wasOn) alertMsg('O Arduino reiniciou e desligou tudo. Isso costuma ser ruído do motor ou queda de energia. Ajuste os valores de novo.', 'danger', 'boot');
+    }
+    renderAll();
+  }
+
+  /* ================= alarme ================= */
+  function beep() {
+    try {
+      S.audio = S.audio || new (window.AudioContext || window.webkitAudioContext)();
+      const a = S.audio, o = a.createOscillator(), gn = a.createGain();
+      o.frequency.value = 880; gn.gain.value = 0.15; o.connect(gn); gn.connect(a.destination);
+      o.start(); o.stop(a.currentTime + 0.25);
+      setTimeout(() => { try { const o2 = a.createOscillator(); o2.frequency.value = 660; o2.connect(gn); o2.start(); o2.stop(a.currentTime + 0.25); } catch (_) {} }, 320);
+    } catch (_) {}
+  }
+  function checkAlarm(t) {
+    if (!CFG.alarmeOn) { if (S.alarm) { S.alarm = null; clearAlert('alarme'); } return; }
+    const st = t > +CFG.alarmeMax ? 'alto' : t < +CFG.alarmeMin ? 'baixo' : null;
+    if (st && st !== S.alarm) {
+      alertMsg(`Alarme: temperatura ${st === 'alto' ? 'acima' : 'abaixo'} da faixa (${fmtTemp(t)}; faixa ${fmtTemp(+CFG.alarmeMin, 1)} a ${fmtTemp(+CFG.alarmeMax, 1)}).`, 'danger', 'alarme');
+      if (CFG.alarmeSom) beep();
+      if (CFG.alarmeVibrar) { try { navigator.vibrate?.([300, 150, 300]); } catch (_) {} }
+    }
+    if (!st && S.alarm) clearAlert('alarme');
+    S.alarm = st;
+  }
+
+  /* ================= envio ================= */
+  async function rawWrite(line) {
+    if (S.mode === 'demo') { demoReceive(line); return true; }
+    if (!S.port || !S.port.writable) return false;
+    const w = S.port.writable.getWriter();
+    try { await w.write(enc.encode(line + '\n')); return true; }
+    catch (e) { log('err', 'Falha ao enviar: ' + e.message); return false; }
+    finally { w.releaseLock(); }
+  }
+  function send(cmd, priority, key = null) {
+    const word = cmd.split(' ')[0];
+    if (/^(MOTOR|BOMBA|ALVO)$/.test(word)) S.queue = S.queue.filter((q) => q.cmd.split(' ')[0] !== word);
+    if (word === 'AQUECER') S.queue = S.queue.filter((q) => !q.cmd.startsWith('AQUECER'));
+    if (word === 'PARAR') S.queue = S.queue.filter((q) => !/^(MOTOR|BOMBA|AQUECER|PARAR)\b/.test(q.cmd));
+    if (word === 'STATUS') S.queue = S.queue.filter((q) => q.cmd !== 'STATUS');
+    const item = { cmd, key };
+    priority ? S.queue.unshift(item) : S.queue.push(item);
+    pump();
+  }
+  async function pump() {
+    if (S.pumping) return;
+    S.pumping = true;
+    while (S.queue.length && isOn()) {
+      const { cmd, key } = S.queue.shift();
+      log('tx', cmd);
+      S.lastSent = { key, at: Date.now() };
+      await rawWrite(cmd);
+      await sleep(250); // o Bluetooth por software do Arduino não recebe enquanto transmite
+    }
+    S.pumping = false;
+  }
+  function request(key, value, priority = false) {
+    const p = S.pend[key];
+    if (p.target === null && !p.failed && PEND[key].eq(PEND[key].cur(), value)) { renderAll(); return; }
+    p.target = value; p.tries = 1; p.failed = null;
+    send(PEND[key].cmd(value), priority, key);
+    arm(key, priority);
+    renderAll();
+  }
+  function arm(key, priority) {
+    const p = S.pend[key];
+    clearTimeout(p.timer);
+    p.timer = setTimeout(() => {
+      if (p.target === null || !isOn()) return;
+      if (PEND[key].eq(PEND[key].cur(), p.target)) { p.target = null; renderAll(); return; }
+      if (p.tries < MAX_TRIES) {
+        p.tries++;
+        log('info', `Sem confirmação (${key}), tentativa ${p.tries} de ${MAX_TRIES}`);
+        send(PEND[key].cmd(p.target), priority, key);
+        arm(key, priority);
+      } else {
+        p.target = null; p.failed = 'sem resposta';
+        alertMsg('O Arduino não confirmou um comando. Confira a conexão e tente de novo.', 'danger', 'semresposta');
+        renderAll();
+      }
+    }, CONFIRM_MS);
+  }
+  const requestLevel = (kind, pct) => request(kind, clamp(Math.round(pct), 0, 100));
+
+  function stopAll() {
+    Object.keys(S.timers).forEach(cancelTimer);
+    ['motor', 'bomba'].forEach((k) => { S.dragging[k] = false; });
+    $('heatConfirm').hidden = true;
+    send('PARAR', true, null);
+    // confirmação: espera ver tudo zerado; se não, reenvia individualmente
+    [['motor', 0], ['bomba', 0], ['modo', false]].forEach(([k, v]) => {
+      const p = S.pend[k];
+      p.target = v; p.tries = 1; p.failed = null; arm(k, true);
+    });
+    renderAll();
+  }
+
+  /* ================= temporizadores ================= */
+  function startTimer(key) {
+    const input = $('tm-' + key);
+    const min = clamp(parseFloat(String(input.value).replace(',', '.')) || 0, 0.1, 999);
+    S.timers[key] = { end: Date.now() + min * 60000 };
+    log('info', `Temporizador: ${key} desliga em ${min} min`);
+    renderTimers();
+  }
+  function cancelTimer(key) { delete S.timers[key]; renderTimers(); }
+  function fireTimer(key) {
+    delete S.timers[key];
+    if (key === 'aquec') request('modo', false, true); else requestLevel(key, 0);
+    const nm = key === 'aquec' ? name('nomeAquec') : key === 'motor' ? name('nomeMotor') : name('nomeBomba');
+    alertMsg(`Temporizador: ${nm} desligado.`, 'info', 'timer-' + key);
+    renderTimers();
+  }
+  function renderTimers() {
+    document.querySelectorAll('.timer').forEach((el) => {
+      const key = el.dataset.timer, t = S.timers[key];
+      el.querySelector('[data-act="start"]').hidden = !!t;
+      el.querySelector('[data-act="cancel"]').hidden = !t;
+      el.querySelector('input').disabled = !!t;
+      const c = el.querySelector('.count');
+      c.hidden = !t;
+      if (t) c.textContent = 'desliga em ' + fmtDur(t.end - Date.now());
+    });
+  }
+  document.querySelectorAll('.timer').forEach((el) => {
+    el.querySelector('[data-act="start"]').addEventListener('click', () => startTimer(el.dataset.timer));
+    el.querySelector('[data-act="cancel"]').addEventListener('click', () => cancelTimer(el.dataset.timer));
+  });
+
+  /* ================= eventos dos controles ================= */
+  Object.entries(cards).forEach(([kind, c]) => {
+    let deb = null;
+    c.range.addEventListener('input', () => {
+      S.dragging[kind] = true; renderAct(kind);
+      if (CFG.enviarAoArrastar) { clearTimeout(deb); deb = setTimeout(() => requestLevel(kind, +c.range.value), 300); }
+    });
+    c.range.addEventListener('change', () => { clearTimeout(deb); S.dragging[kind] = false; requestLevel(kind, +c.range.value); });
+  });
+
+  $('modeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.m === 'auto') {
+      if (CFG.confirmarAquec) {
+        $('heatConfirmText').textContent = `Ligar ${name('nomeAquec').toLowerCase()} automático com alvo de ${fmtTemp(S.dev.alvo ?? S.alvoEdit, 1)}?`;
+        $('heatConfirm').hidden = false;
+      } else request('modo', true);
+    } else { $('heatConfirm').hidden = true; request('modo', false, true); }
+  });
+  $('heatYes').addEventListener('click', () => { $('heatConfirm').hidden = true; request('modo', true); });
+  $('heatNo').addEventListener('click', () => { $('heatConfirm').hidden = true; });
+
+  function stepAlvo(dir) {
+    const st = parseFloat(CFG.passoAlvo) || 0.5;
+    S.alvoEdit = clamp(Math.round((S.alvoEdit + dir * st) * 10) / 10, ALVO_MIN, ALVO_MAX);
+    S.alvoTouched = true; renderHeat();
+  }
+  $('alvoMinus').addEventListener('click', () => stepAlvo(-1));
+  $('alvoPlus').addEventListener('click', () => stepAlvo(1));
+  $('alvoSend').addEventListener('click', () => { S.alvoTouched = false; request('alvo', S.alvoEdit); });
+
+  $('btnStop').addEventListener('click', stopAll);
+  $('cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('cmdInput').value.trim().toUpperCase(); if (v) { send(v); $('cmdInput').value = ''; } });
+  document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => send(b.dataset.quick)));
+
+  $('winSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; CFG.janela = +b.dataset.w; saveCfg(); renderWin(); drawChart(); });
+  function renderWin() { $('winSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.w === CFG.janela))); }
+
+  /* ================= configurações (formulário) ================= */
+  const CFG_FIELDS = ['nomeAquec', 'nomeMotor', 'nomeBomba', 'atalhos', 'passoAlvo', 'confirmarAquec', 'enviarAoArrastar', 'alarmeOn', 'alarmeMin', 'alarmeMax', 'alarmeSom', 'alarmeVibrar', 'unidade', 'decimais', 'tema', 'telaLigada'];
+  function fillCfgForm() {
+    CFG_FIELDS.forEach((k) => { const el = $('cfg-' + k); if (el.type === 'checkbox') el.checked = !!CFG[k]; else el.value = CFG[k]; });
+  }
+  function applyCfg() {
+    document.querySelectorAll('[data-name]').forEach((el) => (el.textContent = name(el.dataset.name)));
+    const th = CFG.tema === 'claro' ? 'light' : CFG.tema === 'escuro' ? 'dark' : null;
+    if (th) document.documentElement.dataset.theme = th; else delete document.documentElement.dataset.theme;
+    buildPresets(); renderWin(); renderAll();
+    if (S.dev.temp !== null) checkAlarm(S.dev.temp);
+    if (isOn() && CFG.telaLigada) requestWake(); else releaseWake();
+  }
+  CFG_FIELDS.forEach((k) => {
+    const el = $('cfg-' + k);
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      let v = el.type === 'checkbox' ? el.checked : el.value;
+      if (k === 'alarmeMin' || k === 'alarmeMax') v = parseFloat(String(v).replace(',', '.'));
+      if ((k === 'alarmeMin' || k === 'alarmeMax') && isNaN(v)) return;
+      CFG[k] = v; saveCfg(); applyCfg();
+    });
+  });
+  $('cfgReset').addEventListener('click', () => { CFG = { ...DEF }; saveCfg(); fillCfgForm(); applyCfg(); });
+
+  /* ================= conexão (Web Serial) ================= */
+  function resetSession() {
+    S.hist = []; S.samples = []; S.tMin = null; S.tMax = null; S.queue = []; S.lastStatus = 0; S.alarm = null;
+    Object.assign(S.dev, { temp: null, alvo: null, aquec: false, auto: false, motor: 0, bomba: 0, sensorOk: true });
+    Object.values(S.pend).forEach((p) => { clearTimeout(p.timer); Object.assign(p, { target: null, tries: 0, failed: null }); });
+    S.alvoTouched = false;
+  }
+
+  async function openPort(port) {
+    S.mode = 'connecting'; setConn('connecting', 'Conectando…');
+    try { await port.open({ baudRate: BAUD }); }
+    catch (e) {
+      S.mode = 'off'; setConn('off', 'Desconectado');
+      alertMsg('Não foi possível abrir a conexão (' + e.message + '). Confira se o HC-05 está ligado e se nenhum outro app está conectado nele.', 'danger', 'conexao');
+      return;
+    }
+    resetSession();
+    S.port = port; S.lastPort = port; S.mode = 'live'; S.connectedAt = Date.now(); S.lastRx = 0;
+    clearAlert('conexao'); clearAlert('caiu');
+    setConn('live', 'Conectado'); enableControls(true); renderAll();
+    log('info', 'Conectado. Aguardando dados do Arduino…');
+    if (CFG.telaLigada) requestWake();
+    S.readDone = readLoop();
+    setTimeout(() => { if (S.mode === 'live') send('STATUS'); }, 2500);
+  }
+
+  async function connect() {
+    if (isOn()) { await disconnect(); return; }
+    if (!('serial' in navigator)) { $('unsupported').hidden = false; return; }
+    try { S.audio = S.audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    let port;
+    try { port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP_UUID] }); }
+    catch (e) {
+      if (e.name === 'NotFoundError') return;
+      alertMsg(e.name === 'SecurityError' ? 'Esta janela não tem permissão para usar Bluetooth/USB. Abra o link direto no Chrome.' : 'Não foi possível abrir a lista de dispositivos: ' + e.message, 'danger', 'conexao');
+      return;
+    }
+    await openPort(port);
+  }
+
+  async function readLoop() {
+    const dec = new TextDecoder(); let buf = '';
+    S.keepReading = true;
+    while (S.keepReading && S.port && S.port.readable) {
+      S.reader = S.port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await S.reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const parts = buf.split(/\r\n|\n|\r/); buf = parts.pop();
+          if (buf.length > 400) buf = '';
+          for (const p of parts) { const l = p.trim(); if (l) handleLine(l); }
+        }
+      } catch (e) { log('err', 'Erro de leitura: ' + e.message); }
+      finally { try { S.reader.releaseLock(); } catch (_) {} S.reader = null; }
+    }
+    const intentional = !S.keepReading;
+    try { await S.port?.close(); } catch (_) {}
+    S.port = null;
+    if (!intentional && S.mode === 'live') {
+      goOff('Conexão perdida');
+      alertMsg('A conexão caiu. Toque em Reconectar. O Arduino continua funcionando com os últimos valores.', 'danger', 'caiu');
+    }
+  }
+
+  async function disconnect() {
+    if (S.mode === 'demo') { stopDemo(); goOff('Desconectado'); return; }
+    S.keepReading = false;
+    try { await S.reader?.cancel(); } catch (_) {}
+    try { await S.readDone; } catch (_) {}
+    goOff('Desconectado');
+  }
+
+  function goOff(text) {
+    S.mode = 'off'; S.queue = [];
+    Object.values(S.pend).forEach((p) => { clearTimeout(p.timer); p.target = null; });
+    if (Object.keys(S.timers).length) { alertMsg('Os temporizadores foram cancelados porque a conexão terminou.', 'info', 'timers'); S.timers = {}; }
+    $('heatConfirm').hidden = true;
+    setConn('off', text); enableControls(false); releaseWake(); renderTimers(); renderAll();
+    log('info', text);
+  }
+
+  $('btnReconnect').addEventListener('click', () => { if (S.lastPort) openPort(S.lastPort); });
+
+  async function requestWake() { if (S.wake) return; try { S.wake = await navigator.wakeLock?.request('screen'); S.wake?.addEventListener?.('release', () => (S.wake = null)); } catch (_) {} }
+  function releaseWake() { try { S.wake?.release(); } catch (_) {} S.wake = null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isOn() && CFG.telaLigada) requestWake(); });
+
+  // relógio: vigia de conexão, temporizadores, contadores
+  setInterval(() => {
+    const now = Date.now();
+    if (S.mode === 'live') {
+      const since = now - (S.lastRx || S.connectedAt);
+      if (since > STALE_MS) setConn('stale', `Sem dados há ${Math.round(since / 1000)} s`); else setConn('live', 'Conectado');
+    }
+    Object.entries(S.timers).forEach(([k, t]) => { if (now >= t.end) fireTimer(k); });
+    renderTimers();
+    $('stRun').textContent = isOn() ? fmtDur(now - S.connectedAt) : '–';
+    $('tempAge').textContent = S.lastStatus ? `atualizado há ${Math.round((now - S.lastStatus) / 1000)} s` : 'sem leitura';
+  }, 1000);
+  setInterval(() => { if (S.hist.length) drawChart(); }, 5000);
+
+  /* ================= simulação ================= */
+  function startDemo() {
+    if (S.mode !== 'off') return;
+    resetSession();
+    S.mode = 'demo'; S.connectedAt = Date.now(); S.lastRx = Date.now();
+    setConn('demo', 'Simulação'); enableControls(true);
+    log('info', 'Modo simulação: nenhum Arduino conectado, dados de exemplo.');
+    const sim = { temp: 30.2, alvo: 37.0, aquec: false, auto: false, motor: 0, bomba: 0 };
+    S.demo = sim;
+    // histórico de exemplo
+    const now = Date.now();
+    for (let i = 300; i > 0; i--) { sim.temp += (Math.random() - 0.5) * 0.04; S.hist.push({ t: now - i * 2000, v: sim.temp, a: sim.alvo, h: false }); }
+    S.tMin = Math.min(...S.hist.map((p) => p.v)); S.tMax = Math.max(...S.hist.map((p) => p.v));
+    const status = () => `TEMP=${sim.temp.toFixed(2)} ALVO=${sim.alvo.toFixed(1)} AQUEC=${sim.aquec ? 'LIG' : 'DESL'} MODO=${sim.auto ? 'AUTO' : 'DESL'} MOTOR=${sim.motor} BOMBA=${sim.bomba}`;
+    sim.status = status;
+    setTimeout(() => S.mode === 'demo' && handleLine(status()), 200);
+    sim.timer = setInterval(() => {
+      sim.temp += (sim.aquec ? 0.12 : -0.03) + (Math.random() - 0.5) * 0.02;
+      sim.temp = Math.max(22, sim.temp);
+      if (sim.auto) { if (sim.aquec && sim.temp >= sim.alvo) sim.aquec = false; else if (!sim.aquec && sim.temp <= sim.alvo - 0.3) sim.aquec = true; }
+      handleLine(status());
+    }, 2000);
+    renderAll();
+  }
+  function stopDemo() { if (S.demo) clearInterval(S.demo.timer); S.demo = null; }
+  function demoReceive(line) {
+    const sim = S.demo; if (!sim) return;
+    const c = line.trim().toUpperCase().replace(',', '.');
+    setTimeout(() => {
+      if (S.mode !== 'demo') return;
+      let m;
+      if ((m = c.match(/^(MOTOR|BOMBA)(?: DE AR)? (\d{1,3})$/)) && +m[2] <= 100) { sim[m[1].toLowerCase()] = +m[2]; handleLine(`OK ${m[1]}=${m[2]}`); }
+      else if (/^(MOTOR|BOMBA)/.test(c)) handleLine(`ERRO use ${c.split(' ')[0]} 0 a 100`);
+      else if ((m = c.match(/^ALVO (\d+(?:\.\d+)?)$/)) && +m[1] >= ALVO_MIN && +m[1] <= ALVO_MAX) { sim.alvo = Math.round(+m[1] * 10) / 10; handleLine(`OK ALVO=${sim.alvo.toFixed(1)}`); }
+      else if (/^ALVO/.test(c)) handleLine('ERRO alvo deve ficar entre 20 e 45');
+      else if (/^AQUECER? (AUTO|LIGA|ON)/.test(c)) { sim.auto = true; handleLine('OK MODO=AUTO'); }
+      else if (/^AQUECER? (DESL|DESLIGA|OFF)/.test(c)) { sim.auto = false; sim.aquec = false; handleLine('OK MODO=DESL'); }
+      else if (c === 'PARAR' || c === 'STOP') { Object.assign(sim, { motor: 0, bomba: 0, auto: false, aquec: false }); handleLine('OK PARADO'); }
+      else if (c === 'STATUS') handleLine(sim.status());
+      else if (c === 'AJUDA' || c === '?') ['Comandos:', 'MOTOR 0-100', 'BOMBA 0-100', 'ALVO 20-45', 'AQUECER AUTO | AQUECER DESL', 'PARAR', 'STATUS'].forEach(handleLine);
+      else handleLine(`ERRO comando desconhecido: ${c} (envie AJUDA)`);
+    }, 120 + Math.random() * 200);
+  }
+
+  /* ================= planilha ================= */
+  $('btnCsv').hidden = inFrame;
+  $('btnCsv').addEventListener('click', () => {
+    const head = 'data_hora;temperatura_C;alvo_C;aquecimento;modo;motor_pct;bomba_pct';
+    const rows = S.samples.map((s) => [new Date(s.t).toLocaleString('pt-BR'), s.temp === null ? '' : s.temp.toFixed(2).replace('.', ','), s.alvo === null ? '' : s.alvo.toFixed(1).replace('.', ','), s.aquec ? 'ligado' : 'desligado', s.auto ? 'automatico' : 'desligado', s.motor, s.bomba].join(';'));
+    const blob = new Blob(['﻿' + [head, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `registro_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
+    document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
+  /* ================= início ================= */
+  $('btnConnect').addEventListener('click', connect);
+  $('btnDemo').addEventListener('click', startDemo);
+  if (!('serial' in navigator)) $('unsupported').hidden = false;
+  fillCfgForm();
+  setConn('off', 'Desconectado');
+  enableControls(false);
+  applyCfg();
+  renderTimers();
+  if (location.hash === '#simulacao') startDemo();
+  window.__painel = { S, CFG, startDemo, request, requestLevel, stopAll, startTimer, handleLine }; // usado em testes
+})();
+</script>
+
+</body>
+</html>
