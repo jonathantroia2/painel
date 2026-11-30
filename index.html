@@ -183,7 +183,9 @@ code { font-family: var(--font-data); font-size: 13px; background: var(--bg); bo
       <span id="connPill" class="pill" data-s="off" role="status" aria-live="polite"><i></i><span id="connText">Desconectado</span></span>
       <button id="btnDemo" class="btn ghost" type="button">Simular</button>
       <button id="btnReconnect" class="btn" type="button" hidden>Reconectar</button>
-      <button id="btnConnect" class="btn primary" type="button">Conectar</button>
+      <button id="btnUsb" class="btn" type="button">USB</button>
+      <button id="btnBt" class="btn primary" type="button">Conectar Bluetooth</button>
+      <button id="btnConnect" class="btn primary" type="button" hidden>Desconectar</button>
     </div>
   </div>
 </header>
@@ -357,7 +359,8 @@ code { font-family: var(--font-data); font-size: 13px; background: var(--bg); bo
         <h3 style="font-size:14px;margin-bottom:8px">Como conectar</h3>
         <ol>
           <li><strong>Celular Android:</strong> em Configurações → Bluetooth, pareie o <code>HC-05</code> (senha <code>1234</code> ou <code>0000</code>). Só precisa fazer uma vez.</li>
-          <li>Abra esta página no <strong>Google Chrome</strong> e toque em <strong>Conectar</strong>. Escolha o <code>HC-05</code>.</li>
+          <li>No Android, o Chrome precisa da permissão <strong>Dispositivos por perto</strong> (Configurações → Apps → Chrome → Permissões).</li>
+          <li>Abra esta página no <strong>Google Chrome</strong> e toque em <strong>Conectar Bluetooth</strong>. Escolha o <code>HC-05</code>.</li>
           <li><strong>Computador:</strong> pareie o HC-05 no Windows e escolha a porta de <strong>saída</strong> (a COM com o endereço do HC-05), ou use o cabo USB.</li>
           <li>O HC-05 aceita <strong>uma conexão por vez</strong>: desconecte outros apps antes.</li>
           <li>Os temporizadores funcionam com a página aberta e conectada.</li>
@@ -486,8 +489,10 @@ code { font-family: var(--font-data); font-size: 13px; background: var(--bg); bo
   function setConn(s, text) {
     $('connPill').dataset.s = s;
     $('connText').textContent = text;
-    $('btnConnect').textContent = isOn() ? (S.mode === 'demo' ? 'Sair da simulação' : 'Desconectar') : 'Conectar';
-    $('btnConnect').disabled = s === 'connecting' || (!('serial' in navigator) && S.mode !== 'demo');
+    $('btnConnect').textContent = S.mode === 'demo' ? 'Sair da simulação' : 'Desconectar';
+    $('btnConnect').hidden = !isOn();
+    const noSerial = !('serial' in navigator);
+    ['btnBt', 'btnUsb'].forEach((id) => { $(id).hidden = isOn(); $(id).disabled = s === 'connecting' || noSerial; });
     $('btnDemo').hidden = isOn() || s === 'connecting';
     $('btnReconnect').hidden = isOn() || s === 'connecting' || !S.lastPort;
   }
@@ -906,18 +911,39 @@ code { font-family: var(--font-data); font-size: 13px; background: var(--bg); bo
     setTimeout(() => { if (S.mode === 'live') send('STATUS'); }, 2500);
   }
 
-  async function connect() {
+  // kind: 'bt' mostra só módulos Bluetooth seriais (HC-05); 'usb' mostra as portas por cabo
+  async function connect(kind) {
     if (isOn()) { await disconnect(); return; }
     if (!('serial' in navigator)) { $('unsupported').hidden = false; return; }
     try { S.audio = S.audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    const opts = kind === 'bt'
+      ? { filters: [{ bluetoothServiceClassId: SPP_UUID }], allowedBluetoothServiceClassIds: [SPP_UUID] }
+      : {};
     let port;
-    try { port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP_UUID] }); }
+    try { port = await navigator.serial.requestPort(opts); }
     catch (e) {
-      if (e.name === 'NotFoundError') return;
-      alertMsg(e.name === 'SecurityError' ? 'Esta janela não tem permissão para usar Bluetooth/USB. Abra o link direto no Chrome.' : 'Não foi possível abrir a lista de dispositivos: ' + e.message, 'danger', 'conexao');
+      if (e.name === 'TypeError' && kind === 'bt') {
+        // Chrome antigo sem filtro por Bluetooth: tenta a lista completa
+        try { port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP_UUID] }); }
+        catch (e2) { if (e2.name !== 'NotFoundError') alertMsg('Não foi possível abrir a lista de dispositivos: ' + e2.message, 'danger', 'conexao'); else btHint(kind); return; }
+      } else {
+        if (e.name === 'NotFoundError') { btHint(kind); return; }
+        alertMsg(e.name === 'SecurityError' ? 'Esta janela não tem permissão para usar Bluetooth/USB. Abra o link direto no Chrome.' : 'Não foi possível abrir a lista de dispositivos: ' + e.message, 'danger', 'conexao');
+        return;
+      }
+    }
+    clearAlert('dica-bt');
+    await openPort(port);
+  }
+
+  function btHint(kind) {
+    if (kind === 'usb') {
+      alertMsg('Nenhuma porta escolhida. Confira o cabo USB (precisa ser de dados) e feche a Arduino IDE se o Monitor Serial estiver aberto.', 'info', 'dica-bt');
       return;
     }
-    await openPort(port);
+    alertMsg('O HC-05 não apareceu na lista? 1) Pareie o HC-05 nas configurações de Bluetooth do celular (senha 1234). ' +
+      '2) Dê ao Chrome a permissão "Dispositivos por perto": Configurações → Apps → Chrome → Permissões. ' +
+      '3) Atualize o Chrome na Play Store. 4) Feche outros apps conectados ao HC-05, como o Serial Bluetooth Terminal.', 'info', 'dica-bt');
   }
 
   async function readLoop() {
@@ -1041,7 +1067,9 @@ code { font-family: var(--font-data); font-size: 13px; background: var(--bg); bo
   });
 
   /* ================= início ================= */
-  $('btnConnect').addEventListener('click', connect);
+  $('btnConnect').addEventListener('click', () => connect());
+  $('btnBt').addEventListener('click', () => connect('bt'));
+  $('btnUsb').addEventListener('click', () => connect('usb'));
   $('btnDemo').addEventListener('click', startDemo);
   if (!('serial' in navigator)) $('unsupported').hidden = false;
   fillCfgForm();
